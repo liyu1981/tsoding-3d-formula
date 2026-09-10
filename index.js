@@ -20,7 +20,7 @@ var state = {
     showTextured: false,
     doZSort: false,
     showVertices: true,
-    autoRotate: false,
+    autoRotate: true,
     angleX: 0,
     angleY: 0,
     dz: 1.0,
@@ -412,6 +412,7 @@ function transform(v) {
     var r = v;
     r = rotateX(r, state.angleX);
     r = rotateY(r, state.angleY);
+    if (state.angleZ) r = rotateZ(r, state.angleZ);
     r = translateZ(r, state.dz);
     return toScreen(project(r));
 }
@@ -421,8 +422,20 @@ function transform3D(v) {
     var r = v;
     r = rotateX(r, state.angleX);
     r = rotateY(r, state.angleY);
+    if (state.angleZ) r = rotateZ(r, state.angleZ);
     r = translateZ(r, state.dz);
     return r;
+}
+
+// Z-axis rotation
+function rotateZ(v, angle) {
+    var c = Math.cos(angle);
+    var s = Math.sin(angle);
+    return {
+        x: v.x * c - v.y * s,
+        y: v.x * s + v.y * c,
+        z: v.z,
+    };
 }
 
 // ============================================================
@@ -770,9 +783,11 @@ function updateLiveVars() {
     var cosB = Math.cos(ay);
     var sinB = Math.sin(ay);
 
+    var az = state.angleZ || 0;
     dom.liveVars.innerHTML =
         '<span class="var-name">angle_x</span>  <span class="var-eq">=</span> <span class="var-val">' + ax.toFixed(2) + '</span> <span class="var-comment">// ' + (ax * 180 / Math.PI).toFixed(1) + '\u00b0</span><br>' +
         '<span class="var-name">angle_y</span>  <span class="var-eq">=</span> <span class="var-val">' + ay.toFixed(2) + '</span> <span class="var-comment">// ' + (ay * 180 / Math.PI).toFixed(1) + '\u00b0</span><br>' +
+        '<span class="var-name">angle_z</span>  <span class="var-eq">=</span> <span class="var-val">' + az.toFixed(2) + '</span> <span class="var-comment">// ' + (az * 180 / Math.PI).toFixed(1) + '\u00b0</span><br>' +
         '<span class="var-name">dz</span>       <span class="var-eq">=</span> <span class="var-val">' + dz.toFixed(2) + '</span><br>' +
         '<span class="var-name">cos(x)</span>   <span class="var-eq">=</span> <span class="var-val">' + cosA.toFixed(3) + '</span><br>' +
         '<span class="var-name">sin(x)</span>   <span class="var-eq">=</span> <span class="var-val">' + sinA.toFixed(3) + '</span><br>' +
@@ -951,8 +966,33 @@ on(dom.explode, 'input', function(e) {
     state.explode = parseFloat(e.target.value);
 });
 
-// Mouse move on canvas
+// Mouse drag to rotate
+var drag = { active: false, lastX: 0, lastY: 0 };
+canvas.addEventListener('mousedown', function(e) {
+    drag.active = true;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+    canvas.style.cursor = 'grabbing';
+});
+document.addEventListener('mousemove', function(e) {
+    if (!drag.active) return;
+    var dx = e.clientX - drag.lastX;
+    var dy = e.clientY - drag.lastY;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+    state.angleY += dx * 0.005;
+    state.angleX += dy * 0.005;
+    dom.rotX.value = Math.round(((state.angleX % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) * 100);
+    dom.rotY.value = Math.round(((state.angleY % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) * 100);
+});
+document.addEventListener('mouseup', function() {
+    drag.active = false;
+    canvas.style.cursor = 'crosshair';
+});
+
+// Mouse hover for face inspection
 canvas.addEventListener('mousemove', function(e) {
+    if (drag.active) return;
     var rect = canvas.getBoundingClientRect();
     var scaleX = canvas.width / rect.width;
     var scaleY = canvas.height / rect.height;
@@ -975,17 +1015,25 @@ document.addEventListener('keydown', function(e) {
         state.autoRotate = !state.autoRotate;
         updateAutoRotateBtn();
     } else if (e.key === 'ArrowLeft') {
+        if (e.shiftKey) {
+            state.angleZ = (state.angleZ || 0) - 0.05;
+        } else {
+            state.angleX -= 0.05;
+            dom.rotX.value = Math.round(((state.angleX % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) * 100);
+        }
+    } else if (e.key === 'ArrowRight') {
+        if (e.shiftKey) {
+            state.angleZ = (state.angleZ || 0) + 0.05;
+        } else {
+            state.angleX += 0.05;
+            dom.rotX.value = Math.round(((state.angleX % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) * 100);
+        }
+    } else if (e.key === 'ArrowUp') {
         state.angleY -= 0.05;
         dom.rotY.value = Math.round(((state.angleY % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) * 100);
-    } else if (e.key === 'ArrowRight') {
+    } else if (e.key === 'ArrowDown') {
         state.angleY += 0.05;
         dom.rotY.value = Math.round(((state.angleY % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) * 100);
-    } else if (e.key === 'ArrowUp') {
-        state.angleX -= 0.05;
-        dom.rotX.value = Math.round(((state.angleX % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) * 100);
-    } else if (e.key === 'ArrowDown') {
-        state.angleX += 0.05;
-        dom.rotX.value = Math.round(((state.angleX % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) * 100);
     }
 });
 
