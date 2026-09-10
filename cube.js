@@ -1,4 +1,4 @@
-const vs = [
+var cube_vs = [
     { x: 0.25, y: 0.25, z: 0.25 },
     { x: -0.25, y: 0.25, z: 0.25 },
     { x: -0.25, y: -0.25, z: 0.25 },
@@ -10,7 +10,7 @@ const vs = [
     { x: 0.25, y: -0.25, z: -0.25 },
 ];
 
-const fs = [
+var cube_fs = [
     [0, 1, 2],
     [0, 2, 3],
 
@@ -31,7 +31,7 @@ const fs = [
 ];
 
 // textures coordinates corresponding to faces
-const ts = [
+var cube_ts = [
     [
         { u: 1, v: 0 },
         { u: 0, v: 0 },

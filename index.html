@@ -1,5 +1,536 @@
-<p><canvas id="game"></canvas></p>
-<p><button id="ctlRotate">Start Rotate</button></p>
-<!-- <script src="penger.js"></script> -->
-<script src="cube.js"></script>
-<script src="index.js"></script>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>One Formula That Demystifies 3D Graphics</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            font-family: 'MS Sans Serif', 'Microsoft Sans Serif', 'Segoe UI', Tahoma, sans-serif;
+            font-size: 15px;
+            background: #008080;
+            color: #000;
+            height: 100%;
+            overflow: hidden;
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            padding: 4px;
+        }
+
+        /* Win95 3D border helpers */
+        .win-raised {
+            border: 2px solid;
+            border-color: #fff #808080 #808080 #fff;
+            box-shadow: inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #000;
+        }
+        .win-sunken {
+            border: 2px solid;
+            border-color: #808080 #fff #fff #808080;
+            box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #dfdfdf;
+        }
+
+        /* Header as Win95 title bar */
+        .header {
+            display: flex;
+            align-items: center;
+            padding: 2px 3px;
+            background: #c0c0c0;
+            border: 2px solid;
+            border-color: #fff #808080 #808080 #fff;
+            box-shadow: inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #000;
+            flex-shrink: 0;
+            gap: 4px;
+        }
+        .header-icon {
+            width: 20px; height: 20px;
+            background: #000080;
+            border: 1px solid #000;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; color: #fff; font-weight: bold;
+            flex-shrink: 0;
+        }
+        .header-title {
+            flex: 1;
+            background: linear-gradient(90deg, #000080, #1084d0);
+            color: #fff;
+            font-weight: bold;
+            font-size: 18px;
+            padding: 2px 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .header-btn {
+            width: 16px; height: 14px;
+            background: #c0c0c0;
+            border: 1px solid;
+            border-color: #fff #808080 #808080 #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 11px; font-weight: bold; color: #000;
+            cursor: pointer;
+            flex-shrink: 0;
+            line-height: 1;
+        }
+        .header-btn:active {
+            border-color: #808080 #fff #fff #808080;
+        }
+
+        /* Subtitle bar */
+        .subtitle-bar {
+            background: #c0c0c0;
+            border: 2px solid;
+            border-color: #fff #808080 #808080 #fff;
+            box-shadow: inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #000;
+            padding: 3px 8px;
+            font-size: 15px;
+            color: #000;
+            flex-shrink: 0;
+        }
+        .subtitle-bar a { color: #000080; }
+        .subtitle-bar a:visited { color: #800080; }
+
+        /* Pipeline bar */
+        .pipeline-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            padding: 3px 6px;
+            background: #c0c0c0;
+            border: 2px solid;
+            border-color: #fff #808080 #808080 #fff;
+            box-shadow: inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #000;
+            flex-shrink: 0;
+        }
+        .pipe-step {
+            padding: 2px 10px;
+            font-size: 15px;
+            background: #c0c0c0;
+            border: 2px solid;
+            border-color: #fff #808080 #808080 #fff;
+            color: #000;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .pipe-step:active {
+            border-color: #808080 #fff #fff #808080;
+            padding: 3px 9px 1px 11px;
+        }
+        .pipe-step.active {
+            background: #000080;
+            color: #fff;
+            border-color: #808080 #fff #fff #808080;
+        }
+        .pipe-arrow { color: #000; font-size: 15px; padding: 0 2px; }
+
+        /* Main 3-column layout */
+        .main {
+            display: flex;
+            gap: 4px;
+            flex: 1;
+            min-height: 0;
+            margin-top: 4px;
+        }
+
+        /* Left: Canvas */
+        .canvas-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            min-height: 0;
+        }
+        .canvas-wrapper {
+            background: #000;
+            border: 2px solid;
+            border-color: #808080 #fff #fff #808080;
+            box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #dfdfdf;
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #game {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        .canvas-overlay {
+            position: absolute;
+            top: 4px; left: 4px;
+            background: rgba(0,0,0,0.85);
+            padding: 2px 6px;
+            font-size: 13px;
+            font-family: 'Courier New', monospace;
+            color: #0f0;
+            pointer-events: none;
+        }
+
+        /* Center: Code panel */
+        .code-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            min-height: 0;
+        }
+        .code-panel {
+            flex: 1;
+            background: #c0c0c0;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            border: 2px solid;
+            border-color: #fff #808080 #808080 #fff;
+            box-shadow: inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #000;
+        }
+        .code-panel-header {
+            padding: 2px 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            background: #000080;
+            color: #fff;
+            font-weight: bold;
+            font-size: 15px;
+        }
+        .code-panel-desc {
+            font-size: 15px;
+            color: #000;
+            padding: 4px 8px;
+            border-bottom: 1px solid #808080;
+            line-height: 1.5;
+            flex-shrink: 0;
+            background: #c0c0c0;
+        }
+        .code-panel-desc .formula {
+            display: inline-block;
+            background: #fff;
+            border: 1px solid;
+            border-color: #808080 #fff #fff #808080;
+            padding: 0 4px;
+            font-family: 'Courier New', monospace;
+            color: #000080;
+            font-size: 15px;
+        }
+        .code-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 6px 8px;
+            background: #fff;
+            border: 2px solid;
+            border-color: #808080 #fff #fff #808080;
+            box-shadow: inset 1px 1px 0 #000;
+            margin: 4px;
+        }
+        .code-scroll pre {
+            font-family: 'Courier New', monospace;
+            font-size: 15px;
+            line-height: 1.5;
+            color: #000;
+            white-space: pre;
+            margin: 0;
+        }
+        /* Syntax highlighting — Win95 Notepad style */
+        .kw  { color: #000080; font-weight: bold; }
+        .fn  { color: #800000; }
+        .cm  { color: #808080; }
+        .st  { color: #800080; }
+        .num { color: #008000; }
+        .hl  { color: #ff0000; font-weight: bold; }
+        .op  { color: #000; }
+        .pr  { color: #008080; }
+
+        /* Right: Controls sidebar */
+        .sidebar {
+            flex: 0 0 260px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-height: 0;
+        }
+
+        .panel {
+            background: #c0c0c0;
+            border: 2px solid;
+            border-color: #fff #808080 #808080 #fff;
+            box-shadow: inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #000;
+            padding: 4px;
+        }
+        .panel h3 {
+            font-size: 15px;
+            font-weight: bold;
+            color: #000;
+            margin-bottom: 4px;
+            padding-bottom: 3px;
+            border-bottom: 1px solid #808080;
+        }
+
+        .stage-nav {
+            display: flex;
+            gap: 2px;
+        }
+        .stage-btn {
+            flex: 1;
+            padding: 3px 0;
+            border: 2px solid;
+            border-color: #fff #808080 #808080 #fff;
+            background: #c0c0c0;
+            color: #000;
+            font-size: 13px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .stage-btn:active {
+            border-color: #808080 #fff #fff #808080;
+        }
+        .stage-btn.active {
+            background: #000080;
+            color: #fff;
+            border-color: #808080 #fff #fff #808080;
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 3px;
+        }
+        .control-row:last-child { margin-bottom: 0; }
+        .control-label {
+            font-size: 15px;
+            color: #000;
+        }
+
+        /* Win95-style checkbox toggle */
+        .toggle {
+            position: relative;
+            width: 30px; height: 16px;
+        }
+        .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+        .toggle .slider {
+            position: absolute; inset: 0;
+            background: #c0c0c0;
+            border: 2px solid;
+            border-color: #808080 #fff #fff #808080;
+            cursor: pointer;
+        }
+        .toggle .slider::before {
+            content: '';
+            position: absolute;
+            width: 12px; height: 12px;
+            left: 1px; top: 1px;
+            background: #c0c0c0;
+            border: 1px solid;
+            border-color: #fff #808080 #808080 #fff;
+        }
+        .toggle input:checked + .slider::before {
+            background: #000080;
+            border-color: #808080 #fff #fff #808080;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100px;
+            height: 4px;
+            background: #808080;
+            border: 1px solid;
+            border-color: #808080 #fff #fff #808080;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 10px; height: 18px;
+            background: #c0c0c0;
+            border: 1px solid;
+            border-color: #fff #808080 #808080 #fff;
+            cursor: pointer;
+        }
+
+        select {
+            background: #fff;
+            color: #000;
+            border: 2px solid;
+            border-color: #808080 #fff #fff #808080;
+            padding: 1px 4px;
+            font-size: 15px;
+            font-family: inherit;
+        }
+
+        .vars {
+            font-family: 'Courier New', monospace;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+        .vars .var-name { color: #800080; }
+        .vars .var-eq { color: #808080; }
+        .vars .var-val { color: #008000; }
+        .vars .var-comment { color: #808080; font-style: italic; }
+
+        #faceInfo {
+            font-family: 'Courier New', monospace;
+            font-size: 15px;
+            line-height: 1.4;
+            min-height: 2em;
+            white-space: pre-wrap;
+            color: #000;
+        }
+
+        #autoRotateBtn {
+            background: #c0c0c0;
+            border: 2px solid;
+            border-color: #fff #808080 #808080 #fff;
+            font-family: inherit;
+            font-size: 15px;
+            color: #000;
+            padding: 3px 0;
+            cursor: pointer;
+        }
+        #autoRotateBtn:active {
+            border-color: #808080 #fff #fff #808080;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-icon">3D</div>
+    <div class="header-title">One Formula That Demystifies 3D Graphics</div>
+    <div class="header-btn">_</div>
+    <div class="header-btn">□</div>
+    <div class="header-btn">×</div>
+</div>
+<div class="subtitle-bar">
+    Pure JavaScript Software Renderer &mdash; No WebGL Required &nbsp;·&nbsp; Inspired by <a href="https://www.youtube.com/watch?v=qjWkNZ0SXfo" target="_blank">YouTube: One Formula That Demystifies 3D Graphics</a>
+</div>
+
+<!-- Pipeline navigation bar -->
+<div class="pipeline-bar">
+    <span class="pipe-step active" data-step="1">① Vertices</span>
+    <span class="pipe-arrow">→</span>
+    <span class="pipe-step" data-step="2">② Wireframe</span>
+    <span class="pipe-arrow">→</span>
+    <span class="pipe-step" data-step="3">③ Solid Fill</span>
+    <span class="pipe-arrow">→</span>
+    <span class="pipe-step" data-step="4">④ Z-Sort</span>
+    <span class="pipe-arrow">→</span>
+    <span class="pipe-step" data-step="5">⑤ Texture</span>
+</div>
+
+<div class="main">
+
+    <!-- LEFT: Canvas -->
+    <div class="canvas-col">
+        <div class="canvas-wrapper">
+            <canvas id="game" width="700" height="700"></canvas>
+            <div class="canvas-overlay" id="fpsCounter">FPS: --</div>
+        </div>
+    </div>
+
+    <!-- CENTER: Code -->
+    <div class="code-col">
+        <div class="code-panel">
+            <div class="code-panel-header">
+                <h3 id="codeTitle">📖 Stage 1 — Vertices</h3>
+            </div>
+            <div class="code-panel-desc" id="stageText">
+                A 3D object is defined by <b>vertices</b> — points in 3D space with x, y, z coordinates.
+            </div>
+            <div class="code-scroll">
+                <pre id="codeBlock"></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT: Controls -->
+    <div class="sidebar">
+        <div class="panel">
+            <h3>🎮 Stages</h3>
+            <div class="stage-nav">
+                <button class="stage-btn active" data-stage="1">1<br><small>Vert</small></button>
+                <button class="stage-btn" data-stage="2">2<br><small>Wire</small></button>
+                <button class="stage-btn" data-stage="3">3<br><small>Solid</small></button>
+                <button class="stage-btn" data-stage="4">4<br><small>Sort</small></button>
+                <button class="stage-btn" data-stage="5">5<br><small>Tex</small></button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>⚙️ Render</h3>
+            <div class="control-row">
+                <span class="control-label">Model</span>
+                <select id="modelSelect">
+                    <option value="cube">Cube (8 verts)</option>
+                    <option value="penger">Penguin (200+)</option>
+                </select>
+            </div>
+            <div class="control-row">
+                <span class="control-label">Wireframe</span>
+                <label class="toggle"><input type="checkbox" id="showWireframe" checked><span class="slider"></span></label>
+            </div>
+            <div class="control-row">
+                <span class="control-label">Solid Fill</span>
+                <label class="toggle"><input type="checkbox" id="showSolid"><span class="slider"></span></label>
+            </div>
+            <div class="control-row">
+                <span class="control-label">Textured</span>
+                <label class="toggle"><input type="checkbox" id="showTextured"><span class="slider"></span></label>
+            </div>
+            <div class="control-row">
+                <span class="control-label">Z-Sort</span>
+                <label class="toggle"><input type="checkbox" id="doZSort"><span class="slider"></span></label>
+            </div>
+            <div class="control-row">
+                <span class="control-label">Vertices</span>
+                <label class="toggle"><input type="checkbox" id="showVertices" checked><span class="slider"></span></label>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>🔄 Transform</h3>
+            <div class="control-row">
+                <span class="control-label">X Axis</span>
+                <input type="range" id="rotX" min="0" max="628" value="0">
+            </div>
+            <div class="control-row">
+                <span class="control-label">Y Axis</span>
+                <input type="range" id="rotY" min="0" max="628" value="0">
+            </div>
+            <div class="control-row">
+                <span class="control-label">Depth</span>
+                <input type="range" id="depthZ" min="50" max="500" value="100">
+            </div>
+            <div class="control-row">
+                <span class="control-label">Explode</span>
+                <input type="range" id="explode" min="0" max="200" value="0">
+            </div>
+            <div class="control-row" style="margin-top:0.5rem; padding-top:0.5rem; border-top:1px solid #2a2a3a;">
+                <button id="autoRotateBtn">Auto Rotate</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>📊 Variables</h3>
+            <div class="vars" id="liveVars"></div>
+        </div>
+
+        <div class="panel">
+            <h3>🔍 Face Inspector</h3>
+            <pre id="faceInfo">Hover over a face to inspect it</pre>
+        </div>
+    </div>
+</div>
+
+<script src="cube.js?v=2"></script>
+<script src="penger.js?v=2"></script>
+<script src="index.js?v=15"></script>
+
+</body>
+</html>
