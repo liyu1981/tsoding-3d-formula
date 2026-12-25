@@ -62,240 +62,378 @@ var dom = {
 };
 
 // ============================================================
+//  Code Panel Snippets
+//  Each stage's code block is assembled from shared chunks so
+//  that EVERY STAGE IS COMPLETE AND SELF-CONTAINED: every
+//  function a stage's code calls is defined inside that same
+//  stage's block (chunks from earlier stages are re-included).
+// ============================================================
+
+var CH_setup =
+'<span class="cm">// Get the canvas and its 2D drawing context \u2014</span>\n' +
+'<span class="cm">// ctx is the "pen" that lets us draw on the canvas</span>\n' +
+'<span class="kw">var</span> canvas = document.getElementById(<span class="st">\'game\'</span>);\n' +
+'<span class="kw">var</span> <span class="hl">ctx</span> = canvas.getContext(<span class="st">\'2d\'</span>);<span class="cm"> // &lt;-- this is ctx!</span>\n' +
+'<span class="kw">var</span> W = canvas.width, H = canvas.height;\n' +
+'\n';
+
+var CH_data =
+'<span class="cm">// The cube\'s 8 vertices: triplets of numbers (cube.js)</span>\n' +
+'<span class="kw">var</span> <span class="hl">vs</span> = [\n' +
+'  { x: <span class="num"> 0.25</span>, y: <span class="num"> 0.25</span>, z: <span class="num"> 0.25</span> },  <span class="cm">// v0: front-top-right</span>\n' +
+'  { x: <span class="num">-0.25</span>, y: <span class="num"> 0.25</span>, z: <span class="num"> 0.25</span> },  <span class="cm">// v1: front-top-left</span>\n' +
+'  { x: <span class="num">-0.25</span>, y: <span class="num">-0.25</span>, z: <span class="num"> 0.25</span> },  <span class="cm">// v2: front-bot-left</span>\n' +
+'  { x: <span class="num"> 0.25</span>, y: <span class="num">-0.25</span>, z: <span class="num"> 0.25</span> },  <span class="cm">// v3: front-bot-right</span>\n' +
+'  { x: <span class="num"> 0.25</span>, y: <span class="num"> 0.25</span>, z: <span class="num">-0.25</span> },  <span class="cm">// v4: back-top-right</span>\n' +
+'  { x: <span class="num">-0.25</span>, y: <span class="num"> 0.25</span>, z: <span class="num">-0.25</span> },  <span class="cm">// v5: back-top-left</span>\n' +
+'  { x: <span class="num">-0.25</span>, y: <span class="num">-0.25</span>, z: <span class="num">-0.25</span> },  <span class="cm">// v6: back-bot-left</span>\n' +
+'  { x: <span class="num"> 0.25</span>, y: <span class="num">-0.25</span>, z: <span class="num">-0.25</span> },  <span class="cm">// v7: back-bot-right</span>\n' +
+'];\n' +
+'\n' +
+'<span class="cm">// Each face is a triangle: 3 vertex indices (cube.js)</span>\n' +
+'<span class="kw">var</span> <span class="hl">fs</span> = [\n' +
+'  [<span class="num">0</span>, <span class="num">1</span>, <span class="num">2</span>],  [<span class="num">0</span>, <span class="num">2</span>, <span class="num">3</span>],  <span class="cm">// front face</span>\n' +
+'  [<span class="num">4</span>, <span class="num">5</span>, <span class="num">6</span>],  [<span class="num">4</span>, <span class="num">6</span>, <span class="num">7</span>],  <span class="cm">// back face</span>\n' +
+'  [<span class="num">0</span>, <span class="num">1</span>, <span class="num">5</span>],  [<span class="num">0</span>, <span class="num">5</span>, <span class="num">4</span>],  <span class="cm">// top face</span>\n' +
+'  [<span class="num">3</span>, <span class="num">2</span>, <span class="num">6</span>],  [<span class="num">3</span>, <span class="num">6</span>, <span class="num">7</span>],  <span class="cm">// bottom face</span>\n' +
+'  [<span class="num">1</span>, <span class="num">5</span>, <span class="num">6</span>],  [<span class="num">1</span>, <span class="num">6</span>, <span class="num">2</span>],  <span class="cm">// left face</span>\n' +
+'  [<span class="num">0</span>, <span class="num">4</span>, <span class="num">7</span>],  [<span class="num">0</span>, <span class="num">7</span>, <span class="num">3</span>],  <span class="cm">// right face</span>\n' +
+'];\n' +
+'\n';
+
+var CH_state =
+'<span class="cm">// App state: angles/depth from the sliders, toggles from</span>\n' +
+'<span class="cm">// the checkboxes, mouse position for hover effects:</span>\n' +
+'<span class="kw">var</span> state = {\n' +
+'    angleX: <span class="num">0</span>, angleY: <span class="num">0</span>, dz: <span class="num">1.0</span>,\n' +
+'    showVertices: <span class="kw">true</span>, showWireframe: <span class="kw">true</span>,\n' +
+'    mouse: { x: <span class="num">-1</span>, y: <span class="num">-1</span> }, hoveredFace: <span class="num">-1</span>,\n' +
+'    <span class="cm">// ... plus showSolid, showTextured, doZSort, texture, ...</span>\n' +
+'};\n' +
+'\n';
+
+var CH_math =
+'<span class="cm">// ---- 3D math: everything render() needs ----</span>\n' +
+'\n' +
+'<span class="cm">// Rotate around the X axis (Y and Z work the same way)</span>\n' +
+'<span class="kw">function</span> <span class="fn">rotateX</span>(v, angle) {\n' +
+'  <span class="kw">var</span> c = Math.<span class="fn">cos</span>(angle);\n' +
+'  <span class="kw">var</span> s = Math.<span class="fn">sin</span>(angle);\n' +
+'  <span class="kw">return</span> {\n' +
+'    x: v.x,\n' +
+'    <span class="hl">y: v.y * c - v.z * s</span>,\n' +
+'    <span class="hl">z: v.y * s + v.z * c</span>,\n' +
+'  };\n' +
+'}\n' +
+'\n' +
+'<span class="kw">function</span> <span class="fn">rotateY</span>(v, angle) {\n' +
+'  <span class="kw">var</span> c = Math.<span class="fn">cos</span>(angle);\n' +
+'  <span class="kw">var</span> s = Math.<span class="fn">sin</span>(angle);\n' +
+'  <span class="kw">return</span> {\n' +
+'    <span class="hl">x: v.x * c + v.z * s</span>,\n' +
+'    y: v.y,\n' +
+'    <span class="hl">z: -v.x * s + v.z * c</span>,\n' +
+'  };\n' +
+'}\n' +
+'\n' +
+'<span class="cm">// Push the object away from the camera</span>\n' +
+'<span class="kw">function</span> <span class="fn">translateZ</span>(v, dz) {\n' +
+'  <span class="kw">return</span> { x: v.x, y: v.y, z: v.z + dz };\n' +
+'}\n' +
+'\n' +
+'<span class="cm">// THE ONE FORMULA: perspective projection</span>\n' +
+'<span class="kw">function</span> <span class="fn">project</span>(v) {\n' +
+'  <span class="kw">return</span> {\n' +
+'    <span class="hl">x: v.x / v.z</span>,   <span class="cm">// divide by depth</span>\n' +
+'    <span class="hl">y: v.y / v.z</span>,   <span class="cm">// things shrink as z grows</span>\n' +
+'  };\n' +
+'}\n' +
+'\n' +
+'<span class="cm">// Map projected coords (-1..1) to screen pixels</span>\n' +
+'<span class="kw">function</span> <span class="fn">toScreen</span>(p) {\n' +
+'  <span class="kw">var</span> scale = Math.<span class="fn">min</span>(W, H) * <span class="num">0.4</span>;\n' +
+'  <span class="kw">return</span> {\n' +
+'    x: W/<span class="num">2</span> + p.x * scale,\n' +
+'    y: H/<span class="num">2</span> - p.y * scale,\n' +
+'  };\n' +
+'}\n' +
+'\n' +
+'<span class="cm">// Rotate + translate, stay in 3D (used for depth sorting)</span>\n' +
+'<span class="kw">function</span> <span class="fn">transform3D</span>(v) {\n' +
+'  <span class="kw">var</span> r = v;\n' +
+'  r = <span class="fn">rotateX</span>(r, state.angleX);\n' +
+'  r = <span class="fn">rotateY</span>(r, state.angleY);\n' +
+'  r = <span class="fn">translateZ</span>(r, state.dz);\n' +
+'  <span class="kw">return</span> r;\n' +
+'}\n' +
+'\n' +
+'<span class="cm">// The whole pipeline: rotate \u2192 translate \u2192 project \u2192 screen</span>\n' +
+'<span class="kw">function</span> <span class="fn">transform</span>(v) {\n' +
+'  <span class="kw">return</span> <span class="fn">toScreen</span>(<span class="fn">project</span>(<span class="fn">transform3D</span>(v)));\n' +
+'}\n' +
+'\n';
+
+var CH_drawVertex =
+'<span class="cm">// Draw one vertex as a dot (with its index as label)</span>\n' +
+'<span class="kw">function</span> <span class="fn">drawVertex</span>(p, label, highlighted) {\n' +
+'  <span class="kw">var</span> size = highlighted ? <span class="num">10</span> : <span class="num">6</span>;\n' +
+'  ctx.fillStyle = highlighted ? <span class="st">\'#ffff00\'</span> : <span class="st">\'#44ff88\'</span>;\n' +
+'  ctx.strokeStyle = <span class="st">\'#000\'</span>;\n' +
+'  ctx.lineWidth = <span class="num">1.5</span>;\n' +
+'  ctx.beginPath();\n' +
+'  ctx.arc(p.x, p.y, size, <span class="num">0</span>, Math.PI * <span class="num">2</span>);\n' +
+'  ctx.fill();\n' +
+'  ctx.stroke();\n' +
+'  <span class="kw">if</span> (label !== <span class="kw">undefined</span>) {\n' +
+'    ctx.fillStyle = highlighted ? <span class="st">\'#ffff00\'</span> : <span class="st">\'#88ccaa\'</span>;\n' +
+'    ctx.font = <span class="st">\'11px monospace\'</span>;\n' +
+'    ctx.fillText(label, p.x + <span class="num">8</span>, p.y - <span class="num">8</span>);\n' +
+'  }\n' +
+'}\n' +
+'\n';
+
+var CH_vertexLoop =
+'<span class="cm">// ---- render(): draw every vertex as a dot ----</span>\n' +
+'<span class="kw">if</span> (state.showVertices) {\n' +
+'  <span class="kw">var</span> drawn = {};              <span class="cm">// never draw a vertex twice</span>\n' +
+'  <span class="kw">for</span> (<span class="kw">var</span> fi = <span class="num">0</span>; fi &lt; fs.length; fi++) {\n' +
+'    <span class="kw">var</span> face = fs[fi];\n' +
+'    <span class="kw">for</span> (<span class="kw">var</span> vi = <span class="num">0</span>; vi &lt; face.length; vi++) {\n' +
+'      <span class="kw">var</span> vIdx = face[vi];\n' +
+'      <span class="kw">if</span> (drawn[vIdx]) <span class="kw">continue</span>;\n' +
+'      drawn[vIdx] = <span class="kw">true</span>;\n' +
+'\n' +
+'      <span class="cm">// 3D point \u2192 screen pixels (all defined above!):</span>\n' +
+'      <span class="kw">var</span> sp = <span class="fn">toScreen</span>(<span class="fn">project</span>(<span class="fn">transform3D</span>(vs[vIdx])));\n' +
+'\n' +
+'      <span class="cm">// bigger + yellow when the mouse is close:</span>\n' +
+'      <span class="kw">var</span> dx = sp.x - state.mouse.x;\n' +
+'      <span class="kw">var</span> dy = sp.y - state.mouse.y;\n' +
+'      <span class="kw">var</span> highlighted = Math.<span class="fn">sqrt</span>(dx*dx + dy*dy) &lt; <span class="num">15</span>;\n' +
+'\n' +
+'      <span class="fn">drawVertex</span>(sp, vIdx, highlighted);  <span class="cm">// &lt;-- HERE!</span>\n' +
+'    }\n' +
+'  }\n' +
+'}\n';
+
+var CH_drawLine =
+'<span class="cm">// The line primitive</span>\n' +
+'<span class="kw">function</span> <span class="fn">drawLine</span>(p1, p2, color, width) {\n' +
+'  ctx.strokeStyle = color || <span class="st">\'#44ff88\'</span>;\n' +
+'  ctx.lineWidth = width || <span class="num">2</span>;\n' +
+'  ctx.beginPath();\n' +
+'  ctx.moveTo(p1.x, p1.y);\n' +
+'  ctx.lineTo(p2.x, p2.y);\n' +
+'  ctx.stroke();\n' +
+'}\n' +
+'\n';
+
+var CH_fillTriangle =
+'<span class="cm">// Fill a triangle: path it, then let canvas rasterize it</span>\n' +
+'<span class="kw">function</span> <span class="fn">fillTriangle</span>(p0, p1, p2, color) {\n' +
+'  ctx.fillStyle = color || <span class="st">\'rgba(50,120,200,0.6)\'</span>;\n' +
+'  ctx.beginPath();\n' +
+'  ctx.moveTo(<span class="hl">p0.x</span>, <span class="hl">p0.y</span>);\n' +
+'  ctx.lineTo(<span class="hl">p1.x</span>, <span class="hl">p1.y</span>);\n' +
+'  ctx.lineTo(<span class="hl">p2.x</span>, <span class="hl">p2.y</span>);\n' +
+'  ctx.closePath();\n' +
+'  ctx.fill();  <span class="cm">// canvas rasterizes it!</span>\n' +
+'}\n' +
+'\n';
+
+var CH_faceColor =
+'<span class="cm">// Unique color per face \u2014 a rainbow by face index</span>\n' +
+'<span class="kw">function</span> <span class="fn">faceColor</span>(index, total, alpha) {\n' +
+'  <span class="kw">var</span> hue = (index / total) * <span class="num">360</span>;<span class="cm"> // rainbow!</span>\n' +
+'  <span class="kw">return</span> <span class="st">\'hsla(\'</span> + hue + <span class="st">\', 50%, 40%, \'</span> + (alpha || <span class="num">0.7</span>) + <span class="st">\')\'</span>;\n' +
+'}\n' +
+'\n';
+
+var CH_texturedTriangle =
+'<span class="cm">// Affine texture mapping.</span>\n' +
+'<span class="cm">// Solve for a..f so that:</span>\n' +
+'<span class="cm">//   a*u + c*v + e = screen_x</span>\n' +
+'<span class="cm">//   b*u + d*v + f = screen_y</span>\n' +
+'<span class="kw">function</span> <span class="fn">texturedTriangle</span>(v0, v1, v2, img) {\n' +
+'  <span class="kw">var</span> x0=v0.x, y0=v0.y, x1=v1.x, y1=v1.y, x2=v2.x, y2=v2.y;\n' +
+'  <span class="kw">var</span> u0=v0.u*img.width,  v0t=v0.v*img.height;\n' +
+'  <span class="kw">var</span> u1=v1.u*img.width,  v1t=v1.v*img.height;\n' +
+'  <span class="kw">var</span> u2=v2.u*img.width,  v2t=v2.v*img.height;\n' +
+'\n' +
+'  <span class="cm">// Clip to triangle shape</span>\n' +
+'  ctx.<span class="fn">save</span>();\n' +
+'  ctx.beginPath();\n' +
+'  ctx.<span class="fn">moveTo</span>(x0, y0);\n' +
+'  ctx.<span class="fn">lineTo</span>(x1, y1);\n' +
+'  ctx.<span class="fn">lineTo</span>(x2, y2);\n' +
+'  ctx.closePath();\n' +
+'  ctx.<span class="fn">clip</span>();\n' +
+'\n' +
+'  <span class="cm">// Solve the 6 coefficients</span>\n' +
+'  <span class="kw">var</span> delta = u0*(v1t-v2t) + u1*(v2t-v0t) + u2*(v0t-v1t);\n' +
+'  <span class="kw">var</span> <span class="hl">a</span> = (x0*(v1t-v2t) + x1*(v2t-v0t) + x2*(v0t-v1t)) / delta;\n' +
+'  <span class="kw">var</span> <span class="hl">b</span> = (y0*(v1t-v2t) + y1*(v2t-v0t) + y2*(v0t-v1t)) / delta;\n' +
+'  <span class="kw">var</span> <span class="hl">c</span> = (x0*(u2-u1) + x1*(u0-u2) + x2*(u1-u0)) / delta;\n' +
+'  <span class="kw">var</span> <span class="hl">d</span> = (y0*(u2-u1) + y1*(u0-u2) + y2*(u1-u0)) / delta;\n' +
+'  <span class="kw">var</span> <span class="hl">e</span> = (x0*(u1*v2t-u2*v1t) + x1*(u2*v0t-u0*v2t) + x2*(u0*v1t-u1*v0t)) / delta;\n' +
+'  <span class="kw">var</span> <span class="hl">f</span> = (y0*(u1*v2t-u2*v1t) + y1*(u2*v0t-u0*v2t) + y2*(u0*v1t-u1*v0t)) / delta;\n' +
+'\n' +
+'  <span class="cm">// Apply transform and draw texture</span>\n' +
+'  ctx.<span class="fn">transform</span>(a, b, c, d, e, f);\n' +
+'  ctx.<span class="fn">drawImage</span>(img, <span class="num">0</span>, <span class="num">0</span>);\n' +
+'  ctx.<span class="fn">restore</span>();\n' +
+'}\n' +
+'\n';
+
+var CH_ts =
+'<span class="cm">// Each face has UV coordinates (u,v in 0..1) pointing</span>\n' +
+'<span class="cm">// into the texture image (cube_ts in cube.js):</span>\n' +
+'<span class="kw">var</span> <span class="hl">ts</span> = [\n' +
+'  [ {u:<span class="num">1</span>,v:<span class="num">0</span>}, {u:<span class="num">0</span>,v:<span class="num">0</span>}, {u:<span class="num">0</span>,v:<span class="num">1</span>} ],  <span class="cm">// face 0</span>\n' +
+'  [ {u:<span class="num">1</span>,v:<span class="num">0</span>}, {u:<span class="num">0</span>,v:<span class="num">1</span>}, {u:<span class="num">1</span>,v:<span class="num">1</span>} ],  <span class="cm">// face 1</span>\n' +
+'  <span class="cm">// ... one UV triplet per triangle</span>\n' +
+'];\n' +
+'\n';
+
+var CH_renderHeader =
+'<span class="cm">// ============================================</span>\n' +
+'<span class="cm">// render() \u2014 the frame loop.</span>\n' +
+'<span class="cm">// Every frame the browser calls render():</span>\n' +
+'<span class="cm">// requestAnimationFrame(animate) \u2192 animate() \u2192 render()</span>\n' +
+'<span class="cm">// ============================================</span>\n' +
+'\n';
+
+var CH_build =
+'<span class="cm">// ---- render(), part 1: transform every face ----</span>\n' +
+'<span class="kw">var</span> renderList = [];\n' +
+'<span class="kw">for</span> (<span class="kw">var</span> fi = <span class="num">0</span>; fi &lt; fs.length; fi++) {\n' +
+'  <span class="kw">var</span> face = fs[fi];\n' +
+'  <span class="kw">var</span> verts3d = [];\n' +
+'  <span class="kw">for</span> (<span class="kw">var</span> vi = <span class="num">0</span>; vi &lt; face.length; vi++) {\n' +
+'    verts3d.<span class="fn">push</span>(<span class="fn">transform3D</span>(vs[face[vi]])); <span class="cm">// rotate + translate</span>\n' +
+'  }\n' +
+'  <span class="cm">// average Z = this face\'s depth (Stage 4 sorts by it)</span>\n' +
+'  <span class="kw">var</span> avgZ = (verts3d[<span class="num">0</span>].z + verts3d[<span class="num">1</span>].z + verts3d[<span class="num">2</span>].z) / <span class="num">3</span>;\n' +
+'  <span class="cm">// project each vertex to screen pixels</span>\n' +
+'  <span class="kw">var</span> screenVerts = [];\n' +
+'  <span class="kw">for</span> (<span class="kw">var</span> si = <span class="num">0</span>; si &lt; verts3d.length; si++) {\n' +
+'    screenVerts.<span class="fn">push</span>(<span class="fn">toScreen</span>(<span class="fn">project</span>(verts3d[si]))); <span class="cm">// 3D \u2192 2D</span>\n' +
+'  }\n' +
+'  renderList.<span class="fn">push</span>({ faceIndex: fi, verts3d: verts3d,\n' +
+'    screenVerts: screenVerts, avgZ: avgZ });\n' +
+'}\n' +
+'\n';
+
+var CH_sort =
+'<span class="cm">// ---- render(), Painter\'s algorithm: sort back to front ----</span>\n' +
+'<span class="cm">// Largest avgZ = farthest away = must be drawn first</span>\n' +
+'<span class="kw">if</span> (state.doZSort) {\n' +
+'  renderList.<span class="fn">sort</span>(<span class="kw">function</span>(a, b) {\n' +
+'    <span class="kw">return</span> <span class="hl">b.avgZ - a.avgZ</span>;<span class="cm"> // DESCENDING order</span>\n' +
+'  });\n' +
+'}\n' +
+'\n';
+
+var CH_wire =
+'<span class="cm">// ---- render(), part 2: stroke the 3 edges of every face ----</span>\n' +
+'<span class="kw">if</span> (state.showWireframe) {\n' +
+'  <span class="kw">for</span> (<span class="kw">var</span> ri = <span class="num">0</span>; ri &lt; renderList.length; ri++) {\n' +
+'    <span class="kw">var</span> item = renderList[ri];\n' +
+'    <span class="kw">var</span> p0 = item.screenVerts[<span class="num">0</span>];\n' +
+'    <span class="kw">var</span> p1 = item.screenVerts[<span class="num">1</span>];\n' +
+'    <span class="kw">var</span> p2 = item.screenVerts[<span class="num">2</span>];\n' +
+'    <span class="cm">// hovered face turns yellow</span>\n' +
+'    <span class="kw">var</span> color = (item.faceIndex === state.hoveredFace)\n' +
+'      ? <span class="st">\'#ffff00\'</span> : <span class="st">\'#44ff88\'</span>;\n' +
+'    <span class="fn">drawLine</span>(p0, p1, color, <span class="num">1.5</span>);  <span class="cm">// edge 1</span>\n' +
+'    <span class="fn">drawLine</span>(p1, p2, color, <span class="num">1.5</span>);  <span class="cm">// edge 2</span>\n' +
+'    <span class="fn">drawLine</span>(p2, p0, color, <span class="num">1.5</span>);  <span class="cm">// edge 3 &lt;-- HERE!</span>\n' +
+'  }\n' +
+'}\n' +
+'\n';
+
+var CH_fill =
+'<span class="cm">// ---- render(), part 2: fill every triangle ----</span>\n' +
+'<span class="kw">if</span> (state.showSolid) {\n' +
+'  <span class="kw">for</span> (<span class="kw">var</span> ri = <span class="num">0</span>; ri &lt; renderList.length; ri++) {\n' +
+'    <span class="kw">var</span> item = renderList[ri];\n' +
+'    <span class="kw">var</span> p0 = item.screenVerts[<span class="num">0</span>];\n' +
+'    <span class="kw">var</span> p1 = item.screenVerts[<span class="num">1</span>];\n' +
+'    <span class="kw">var</span> p2 = item.screenVerts[<span class="num">2</span>];\n' +
+'    <span class="fn">fillTriangle</span>(p0, p1, p2,\n' +
+'      <span class="fn">faceColor</span>(item.faceIndex, fs.length, <span class="num">0.65</span>)); <span class="cm">// &lt;-- HERE!</span>\n' +
+'  }\n' +
+'}\n' +
+'\n';
+
+var CH_fillTextured =
+'<span class="cm">// ---- render(), part 2: fill every triangle ----</span>\n' +
+'<span class="cm">// solid color, or texture if that toggle is on:</span>\n' +
+'<span class="kw">if</span> (state.showSolid || state.showTextured) {\n' +
+'  <span class="kw">for</span> (<span class="kw">var</span> ri = <span class="num">0</span>; ri &lt; renderList.length; ri++) {\n' +
+'    <span class="kw">var</span> item = renderList[ri];\n' +
+'    <span class="kw">var</span> p0 = item.screenVerts[<span class="num">0</span>];\n' +
+'    <span class="kw">var</span> p1 = item.screenVerts[<span class="num">1</span>];\n' +
+'    <span class="kw">var</span> p2 = item.screenVerts[<span class="num">2</span>];\n' +
+'\n' +
+'    <span class="kw">if</span> (state.showTextured &amp;&amp; state.texture) {\n' +
+'      <span class="kw">var</span> faceT = state.ts[item.faceIndex]; <span class="cm">// this face\'s UVs</span>\n' +
+'      <span class="fn">texturedTriangle</span>(                 <span class="cm">// &lt;-- HERE!</span>\n' +
+'        { x: p0.x, y: p0.y, u: faceT[<span class="num">0</span>].u, v: faceT[<span class="num">0</span>].v },\n' +
+'        { x: p1.x, y: p1.y, u: faceT[<span class="num">1</span>].u, v: faceT[<span class="num">1</span>].v },\n' +
+'        { x: p2.x, y: p2.y, u: faceT[<span class="num">2</span>].u, v: faceT[<span class="num">2</span>].v },\n' +
+'        state.texture                 <span class="cm">// nggyu.jpg</span>\n' +
+'      );\n' +
+'    } <span class="kw">else</span> {\n' +
+'      <span class="fn">fillTriangle</span>(p0, p1, p2,\n' +
+'        <span class="fn">faceColor</span>(item.faceIndex, fs.length, <span class="num">0.65</span>));\n' +
+'    }\n' +
+'  }\n' +
+'}\n' +
+'\n';
+
+var CH_nosortNote =
+'<span class="cm">// No depth sorting yet: faces are painted in array</span>\n' +
+'<span class="cm">// order, so overlapping triangles can look wrong.</span>\n' +
+'<span class="cm">// Stage 4 fixes that.</span>';
+
+// ============================================================
 //  Stage Descriptions
+//  code = shared chunks only; every stage is self-contained
 // ============================================================
 var stageDescriptions = {
     1: {
         title: '\u{1f4d6} Stage 1 \u2014 Vertices',
         desc: 'A 3D object is defined by <b>vertices</b> \u2014 points in 3D space with x, y, z coordinates. Each vertex is just a triplet of numbers. Hover over a vertex to see its position.',
-        code: '<span class="cm">// ============================================</span>\n' +
-        '<span class="cm">// Stage 1: Vertices</span>\n' +
-        '<span class="cm">// A cube has 8 corner points in 3D space</span>\n' +
-        '<span class="cm">// ============================================</span>\n' +
-        '\n' +
-        '<span class="cm">// Get the canvas element and its 2D drawing context</span>\n' +
-        '<span class="cm">// ctx is the "pen" that lets us draw on the canvas</span>\n' +
-        '<span class="kw">var</span> canvas = document.getElementById(<span class="st">\'game\'</span>);\n' +
-        '<span class="kw">var</span> <span class="hl">ctx</span> = canvas.getContext(<span class="st">\'2d\'</span>);<span class="cm"> // &lt;-- this is ctx!</span>\n' +
-        '\n' +
-        '<span class="kw">var</span> <span class="hl">vs</span> = [\n' +
-        '  { x: <span class="num"> 0.25</span>, y: <span class="num"> 0.25</span>, z: <span class="num"> 0.25</span> },  <span class="cm">// v0: front-top-right</span>\n' +
-        '  { x: <span class="num">-0.25</span>, y: <span class="num"> 0.25</span>, z: <span class="num"> 0.25</span> },  <span class="cm">// v1: front-top-left</span>\n' +
-        '  { x: <span class="num">-0.25</span>, y: <span class="num">-0.25</span>, z: <span class="num"> 0.25</span> },  <span class="cm">// v2: front-bot-left</span>\n' +
-        '  { x: <span class="num"> 0.25</span>, y: <span class="num">-0.25</span>, z: <span class="num"> 0.25</span> },  <span class="cm">// v3: front-bot-right</span>\n' +
-        '  { x: <span class="num"> 0.25</span>, y: <span class="num"> 0.25</span>, z: <span class="num">-0.25</span> },  <span class="cm">// v4: back-top-right</span>\n' +
-        '  { x: <span class="num">-0.25</span>, y: <span class="num"> 0.25</span>, z: <span class="num">-0.25</span> },  <span class="cm">// v5: back-top-left</span>\n' +
-        '  { x: <span class="num">-0.25</span>, y: <span class="num">-0.25</span>, z: <span class="num">-0.25</span> },  <span class="cm">// v6: back-bot-left</span>\n' +
-        '  { x: <span class="num"> 0.25</span>, y: <span class="num">-0.25</span>, z: <span class="num">-0.25</span> },  <span class="cm">// v7: back-bot-right</span>\n' +
-        '];\n' +
-        '\n' +
-        '<span class="cm">// Each face is a triangle (3 vertex indices)</span>\n' +
-        '<span class="kw">var</span> <span class="hl">fs</span> = [\n' +
-        '  [<span class="num">0</span>, <span class="num">1</span>, <span class="num">2</span>],  [<span class="num">0</span>, <span class="num">2</span>, <span class="num">3</span>],  <span class="cm">// front face</span>\n' +
-        '  [<span class="num">4</span>, <span class="num">5</span>, <span class="num">6</span>],  [<span class="num">4</span>, <span class="num">6</span>, <span class="num">7</span>],  <span class="cm">// back face</span>\n' +
-        '  [<span class="num">0</span>, <span class="num">1</span>, <span class="num">5</span>],  [<span class="num">0</span>, <span class="num">5</span>, <span class="num">4</span>],  <span class="cm">// top face</span>\n' +
-        '  [<span class="num">3</span>, <span class="num">2</span>, <span class="num">6</span>],  [<span class="num">3</span>, <span class="num">6</span>, <span class="num">7</span>],  <span class="cm">// bottom face</span>\n' +
-        '  [<span class="num">1</span>, <span class="num">5</span>, <span class="num">6</span>],  [<span class="num">1</span>, <span class="num">6</span>, <span class="num">2</span>],  <span class="cm">// left face</span>\n' +
-        '  [<span class="num">0</span>, <span class="num">4</span>, <span class="num">7</span>],  [<span class="num">0</span>, <span class="num">7</span>, <span class="num">3</span>],  <span class="cm">// right face</span>\n' +
-        '];\n' +
-        '\n' +
-        '<span class="cm">// Draw each vertex as a dot on screen</span>\n' +
-        '<span class="kw">function</span> <span class="fn">drawVertex</span>(p, label, highlighted) {\n' +
-        '  <span class="kw">var</span> size = highlighted ? <span class="num">10</span> : <span class="num">6</span>;\n' +
-        '  ctx.fillStyle = highlighted ? <span class="st">\'#ffff00\'</span> : <span class="st">\'#44ff88\'</span>;\n' +
-        '  ctx.beginPath();\n' +
-        '  ctx.arc(p.x, p.y, size, <span class="num">0</span>, Math.PI * <span class="num">2</span>);\n' +
-        '  ctx.fill();\n' +
-        '}',
+        code: CH_setup + CH_state + CH_data + CH_math + CH_drawVertex +
+              CH_renderHeader + CH_vertexLoop,
     },
     2: {
         title: '\u{1f4d6} Stage 2 \u2014 Wireframe',
         desc: 'Vertices are connected by edges to form a wireframe. <b>The One Formula</b> projects 3D points to 2D screen coordinates:',
-        code: '<span class="cm">// ============================================</span>\n' +
-        '<span class="cm">// Stage 2: Wireframe</span>\n' +
-        '<span class="cm">// Connect vertices with lines</span>\n' +
-        '<span class="cm">// THE ONE FORMULA: perspective projection</span>\n' +
-        '<span class="cm">// ============================================</span>\n' +
-        '\n' +
-        '<span class="cm">// ctx = canvas 2D rendering context</span>\n' +
-        '<span class="cm">// Every drawing call goes through ctx</span>\n' +
-        '<span class="cm">// ctx.moveTo()  \u2192 pick up the pen</span>\n' +
-        '<span class="cm">// ctx.lineTo()  \u2192 draw a line to point</span>\n' +
-        '<span class="cm">// ctx.stroke()  \u2192 actually draw on screen</span>\n' +
-        '\n' +
-        '<span class="cm">// THE ONE FORMULA</span>\n' +
-        '<span class="kw">function</span> <span class="fn">project</span>(v) {\n' +
-        '  <span class="kw">return</span> {\n' +
-        '    <span class="hl">x: v.x / v.z</span>,   <span class="cm">// divide by depth</span>\n' +
-        '    <span class="hl">y: v.y / v.z</span>,   <span class="cm">// things shrink as z grows</span>\n' +
-        '  };\n' +
-        '}\n' +
-        '\n' +
-        '<span class="cm">// Rotate around Y axis (sin/cos matrix)</span>\n' +
-        '<span class="kw">function</span> <span class="fn">rotateY</span>(v, angle) {\n' +
-        '  <span class="kw">var</span> c = Math.cos(angle);\n' +
-        '  <span class="kw">var</span> s = Math.sin(angle);\n' +
-        '  <span class="kw">return</span> {\n' +
-        '    <span class="hl">x: v.x * c + v.z * s</span>,\n' +
-        '    y: v.y,\n' +
-        '    <span class="hl">z: -v.x * s + v.z * c</span>,\n' +
-        '  };\n' +
-        '}\n' +
-        '\n' +
-        '<span class="cm">// Project to screen coordinates</span>\n' +
-        '<span class="kw">function</span> <span class="fn">toScreen</span>(p) {\n' +
-        '  <span class="kw">var</span> scale = Math.min(W, H) * <span class="num">0.4</span>;\n' +
-        '  <span class="kw">return</span> {\n' +
-        '    x: W/<span class="num">2</span> + p.x * scale,\n' +
-        '    y: H/<span class="num">2</span> - p.y * scale,\n' +
-        '  };\n' +
-        '}\n' +
-        '\n' +
-        '<span class="cm">// Draw wireframe: loop faces, draw lines</span>\n' +
-        '<span class="kw">for</span> (<span class="kw">var</span> fi = <span class="num">0</span>; fi < fs.length; fi++) {\n' +
-        '  <span class="kw">var</span> face = fs[fi];\n' +
-        '  <span class="kw">for</span> (<span class="kw">var</span> i = <span class="num">0</span>; i < face.length; i++) {\n' +
-        '    <span class="kw">var</span> a = vs[face[i]];\n' +
-        '    <span class="kw">var</span> b = vs[face[(i+<span class="num">1</span>) % face.length]];\n' +
-        '    <span class="fn">drawLine</span>(<span class="fn">transform</span>(a), <span class="fn">transform</span>(b));\n' +
-        '  }\n' +
-        '}',
+        code: CH_setup + CH_state + CH_data + CH_math + CH_drawVertex + CH_drawLine +
+              CH_renderHeader + CH_build + CH_wire + CH_vertexLoop,
     },
     3: {
         title: '\u{1f4d6} Stage 3 \u2014 Solid Fill',
         desc: 'Triangles are filled with color using <b>rasterization</b>. The canvas 2D API handles pixel filling. No depth sorting yet \u2014 triangles may overlap incorrectly.',
-        code: '<span class="cm">// ============================================</span>\n' +
-        '<span class="cm">// Stage 3: Solid Fill</span>\n' +
-        '<span class="cm">// Fill triangles with color</span>\n' +
-        '<span class="cm">// ctx is the canvas drawing "pen"</span>\n' +
-        '<span class="cm">// ============================================</span>\n' +
-        '\n' +
-        '<span class="cm">// ctx.fill() fills the shape with color</span>\n' +
-        '<span class="cm">// ctx.stroke() draws the outline</span>\n' +
-        '<span class="cm">// Both use the current path (beginPath \u2192 moveTo/lineTo)</span>\n' +
-        '\n' +
-        '<span class="kw">function</span> <span class="fn">fillTriangle</span>(p0, p1, p2, color) {\n' +
-        '  ctx.fillStyle = color; <span class="cm">// set fill color</span>\n' +
-        '  ctx.beginPath();\n' +
-        '  ctx.moveTo(<span class="hl">p0.x</span>, <span class="hl">p0.y</span>);\n' +
-        '  ctx.lineTo(<span class="hl">p1.x</span>, <span class="hl">p1.y</span>);\n' +
-        '  ctx.lineTo(<span class="hl">p2.x</span>, <span class="hl">p2.y</span>);\n' +
-        '  ctx.closePath();\n' +
-        '  ctx.fill();  <span class="cm">// canvas rasterizes it!</span>\n' +
-        '}\n' +
-        '\n' +
-        '<span class="cm">// Unique color per face</span>\n' +
-        '<span class="kw">function</span> <span class="fn">faceColor</span>(index, total, alpha) {\n' +
-        '  <span class="kw">var</span> hue = (index / total) * <span class="num">360</span>;<span class="cm"> // rainbow!</span>\n' +
-        '  <span class="kw">return</span> <span class="st">\'hsla(\'</span> + hue + <span class="st">\', 50%, 40%, \'</span> + alpha + <span class="st">\')\'</span>;<span class="cm"> // HSL color</span>\n' +
-        '}\n' +
-        '\n' +
-        '<span class="cm">// Draw solid faces (no z-sort yet!)</span>\n' +
-        '<span class="kw">for</span> (<span class="kw">var</span> ri = <span class="num">0</span>; ri < renderList.length; ri++) {\n' +
-        '  <span class="kw">var</span> item = renderList[ri];\n' +
-        '  <span class="fn">fillTriangle</span>(\n' +
-        '    item.screenVerts[<span class="num">0</span>],\n' +
-        '    item.screenVerts[<span class="num">1</span>],\n' +
-        '    item.screenVerts[<span class="num">2</span>],\n' +
-        '    <span class="fn">faceColor</span>(item.faceIndex, totalFaces, <span class="num">0.65</span>)\n' +
-        '  );\n' +
-        '}',
+        code: CH_setup + CH_state + CH_data + CH_math + CH_drawVertex + CH_drawLine +
+              CH_fillTriangle + CH_faceColor +
+              CH_renderHeader + CH_build + CH_fill + CH_wire + CH_nosortNote,
     },
     4: {
         title: '\u{1f4d6} Stage 4 \u2014 Z-Sort (Painter\'s Algorithm)',
         desc: 'To handle overlapping, triangles are sorted by <b>depth (z-value)</b> and drawn back-to-front. The <b>Painter\'s Algorithm</b>: paint distant things first, close things on top.',
-        code: '<span class="cm">// ============================================</span>\n' +
-        '<span class="cm">// Stage 4: Z-Sort (Painter\'s Algorithm)</span>\n' +
-        '<span class="cm">// Sort triangles back-to-front before drawing</span>\n' +
-        '<span class="cm">// ============================================</span>\n' +
-        '\n' +
-        '<span class="cm">// ctx draws on the HTML canvas element</span>\n' +
-        '<span class="cm">// ctx.fillRect(x, y, w, h) \u2192 fills a rectangle</span>\n' +
-        '<span class="cm">// ctx.beginPath() starts a new shape</span>\n' +
-        '<span class="cm">// ctx.fill() fills that shape</span>\n' +
-        '<span class="cm">// Last thing drawn appears ON TOP of earlier things</span>\n' +
-        '\n' +
-        '<span class="cm">// Step 1: Transform all vertices to 3D space</span>\n' +
-        '<span class="kw">for</span> (<span class="kw">var</span> fi = <span class="num">0</span>; fi < fs.length; fi++) {\n' +
-        '  <span class="kw">var</span> face = fs[fi];\n' +
-        '  <span class="kw">var</span> verts3d = face.map(<span class="kw">function</span>(vi) {\n' +
-        '    <span class="kw">return</span> <span class="fn">transform3D</span>(vs[vi]);\n' +
-        '  });\n' +
-        '  <span class="cm">// Step 2: Compute average Z for depth</span>\n' +
-        '  <span class="kw">var</span> <span class="hl">avgZ</span> = (verts3d[<span class="num">0</span>].z + verts3d[<span class="num">1</span>].z + verts3d[<span class="num">2</span>].z) / <span class="num">3</span>;<span class="cm"> // THE KEY VALUE</span>\n' +
-        '  renderList.push({ faceIndex: fi, verts3d: verts3d, avgZ: avgZ });\n' +
-        '}\n' +
-        '\n' +
-        '<span class="cm">// Step 3: Sort by depth (back to front)</span>\n' +
-        '<span class="cm">// Largest Z = farthest away = draw first</span>\n' +
-        'renderList.sort(<span class="kw">function</span>(a, b) {\n' +
-        '  <span class="kw">return</span> <span class="hl">b.avgZ - a.avgZ</span>;<span class="cm"> // DESCENDING order</span>\n' +
-        '});\n' +
-        '\n' +
-        '<span class="cm">// Step 4: Draw in sorted order</span>\n' +
-        '<span class="cm">// Farthest first, closest last (on top)</span>\n' +
-        '<span class="kw">for</span> (<span class="kw">var</span> ri = <span class="num">0</span>; ri < renderList.length; ri++) {\n' +
-        '  <span class="kw">var</span> item = renderList[ri];\n' +
-        '  <span class="fn">fillTriangle</span>(item.screenVerts[<span class="num">0</span>],\n' +
-        '    item.screenVerts[<span class="num">1</span>], item.screenVerts[<span class="num">2</span>],\n' +
-        '    <span class="fn">faceColor</span>(item.faceIndex, totalFaces, <span class="num">0.65</span>));\n' +
-        '}',
+        code: CH_setup + CH_state + CH_data + CH_math + CH_drawVertex + CH_drawLine +
+              CH_fillTriangle + CH_faceColor +
+              CH_renderHeader + CH_build + CH_sort + CH_fill + CH_wire,
     },
     5: {
         title: '\u{1f4d6} Stage 5 \u2014 Texture Mapping',
         desc: '<b>The One Formula:</b> Map a 2D image onto 3D triangles. UV coordinates map texture pixels to screen pixels via an affine matrix transform.',
-        code: '<span class="cm">// ============================================</span>\n' +
-        '<span class="cm">// Stage 5: Texture Mapping</span>\n' +
-        '<span class="cm">// Map a 2D image onto 3D triangles</span>\n' +
-        '<span class="cm">// ============================================</span>\n' +
-        '\n' +
-        '<span class="cm">// ctx.drawImage(img, x, y) \u2192 draws an image on canvas</span>\n' +
-        '<span class="cm">// ctx.transform(a,b,c,d,e,f) \u2192 warps how it draws</span>\n' +
-        '<span class="cm">// ctx.save() / ctx.restore() \u2192 save/restore ctx state</span>\n' +
-        '<span class="cm">// ctx.clip() \u2192 restrict drawing to current shape</span>\n' +
-        '\n' +
-        '\n' +
-        '<span class="cm">// Each face has UV coordinates</span>\n' +
-        '<span class="cm">// (u,v) maps to texture image pixel</span>\n' +
-        '<span class="kw">var</span> <span class="hl">ts</span> = [\n' +
-        '  [ {u:<span class="num">1</span>,v:<span class="num">0</span>}, {u:<span class="num">0</span>,v:<span class="num">0</span>}, {u:<span class="num">0</span>,v:<span class="num">1</span>} ],  <span class="cm">// face 0</span>\n' +
-        '  [ {u:<span class="num">1</span>,v:<span class="num">0</span>}, {u:<span class="num">0</span>,v:<span class="num">1</span>}, {u:<span class="num">1</span>,v:<span class="num">1</span>} ],  <span class="cm">// face 1</span>\n' +
-        '  <span class="cm">// ... one UV triplet per triangle</span>\n' +
-        '];\n' +
-        '\n' +
-        '<span class="cm">// Affine texture transform</span>\n' +
-        '<span class="cm">// Solve: a*u + c*v + e = screen_x</span>\n' +
-        '<span class="cm">//        b*u + d*v + f = screen_y</span>\n' +
-        '\n' +
-        '<span class="kw">function</span> <span class="fn">texturedTriangle</span>(v0, v1, v2, img) {\n' +
-        '  <span class="kw">var</span> x0=v0.x, y0=v0.y, x1=v1.x, y1=v1.y, x2=v2.x, y2=v2.y;\n' +
-        '  <span class="kw">var</span> u0=v0.u*img.width,  v0t=v0.v*img.height;\n' +
-        '  <span class="kw">var</span> u1=v1.u*img.width,  v1t=v1.v*img.height;\n' +
-        '  <span class="kw">var</span> u2=v2.u*img.width,  v2t=v2.v*img.height;\n' +
-        '\n' +
-        '  <span class="cm">// Clip to triangle shape</span>\n' +
-        '  ctx.save();\n' +
-        '  ctx.beginPath();\n' +
-        '  ctx.moveTo(x0, y0);\n' +
-        '  ctx.lineTo(x1, y1);\n' +
-        '  ctx.lineTo(x2, y2);\n' +
-        '  ctx.closePath();\n' +
-        '  ctx.clip();\n' +
-        '\n' +
-        '  <span class="cm">// Solve the 6 coefficients</span>\n' +
-        '  <span class="kw">var</span> delta = u0*(v1t-v2t) + u1*(v2t-v0t) + u2*(v0t-v1t);\n' +
-        '  <span class="kw">var</span> <span class="hl">a</span> = (x0*(v1t-v2t) + x1*(v2t-v0t) + x2*(v0t-v1t)) / delta;\n' +
-        '  <span class="kw">var</span> <span class="hl">b</span> = (y0*(v1t-v2t) + y1*(v2t-v0t) + y2*(v0t-v1t)) / delta;\n' +
-        '  <span class="kw">var</span> <span class="hl">c</span> = (x0*(u2-u1) + x1*(u0-u2) + x2*(u1-u0)) / delta;\n' +
-        '  <span class="kw">var</span> <span class="hl">d</span> = (y0*(u2-u1) + y1*(u0-u2) + y2*(u1-u0)) / delta;\n' +
-        '  <span class="kw">var</span> <span class="hl">e</span> = (x0*(u1*v2t-u2*v1t) + x1*(u2*v0t-u0*v2t) + x2*(u0*v1t-u1*v0t)) / delta;\n' +
-        '  <span class="kw">var</span> <span class="hl">f</span> = (y0*(u1*v2t-u2*v1t) + y1*(u2*v0t-u0*v2t) + y2*(u0*v1t-u1*v0t)) / delta;\n' +
-        '\n' +
-        '  <span class="cm">// Apply transform and draw texture</span>\n' +
-        '  ctx.transform(a, b, c, d, e, f);\n' +
-        '  ctx.drawImage(img, <span class="num">0</span>, <span class="num">0</span>);\n' +
-        '  ctx.restore();\n' +
-        '}',
+        code: CH_setup + CH_state + CH_data + CH_math + CH_drawVertex + CH_drawLine +
+              CH_fillTriangle + CH_faceColor + CH_texturedTriangle + CH_ts +
+              CH_renderHeader + CH_build + CH_sort + CH_fillTextured + CH_wire,
     },
 };
 
